@@ -2,6 +2,9 @@
 
 > **A computer vision and hardware-accelerated video processing workflow built to automatically apply privacy sunglasses to patients in multi-hour orthodontic case review recordings—without touching presenters, 3D dental models, or audio.**
 
+> [!NOTE]
+> **Current Scope (Stage 1):** At this stage, automated anonymization is intentionally applied **exclusively to frontal facial angles**. Side-profile views are left untouched by the pipeline and finished manually in post-production to guarantee zero distortion or false positives.
+
 ---
 
 ## 📌 Overview
@@ -11,6 +14,25 @@ In clinical education and orthodontic case roundtables, instructors frequently r
 Manually keyframing privacy masks in an NLE (like Adobe Premiere Pro) across 2-hour 4K recordings (**160,000–190,000+ frames**) with constant scrolling, zoomed-in photo modals, and speaker cutaways is slow, repetitive, and prone to human error.
 
 This project solves that bottleneck with an automated, context-aware computer vision pipeline tailored specifically for clinical screen-share recordings.
+
+---
+
+## 🎬 Visual Showcase
+
+### 1. Presenter & 3D Dental Model Protection
+The pipeline accurately distinguishes clinical patient photos from the presenter's webcam feed and 3D dental arches—leaving both completely untouched. *(Note: the side-profile glasses in the top-left of this clip were added manually in post-production, as Stage 1 automates frontal angles only.)*
+
+![Frontal anonymization with presenter and 3D teeth untouched](./gif-1.gif)
+
+### 2. Multi-Face Simultaneous Detection
+Handles multiple frontal patient views at once (both the sidebar thumbnail and the enlarged comparison view) without triggering on adjacent 3D tooth models.
+
+![Multi-face simultaneous anonymization](./gif-2.gif)
+
+### 3. Scroll Tracking on Partially Cropped Faces
+Dedicated sidebar ROI detection keeps the privacy overlay locked onto frontal faces even when partially cropped during active scrolling.
+
+![Scroll tracking on partially cropped frontal face](./gif-3.gif)
 
 ---
 
@@ -44,9 +66,9 @@ flowchart LR
 ### Core Stages
 1. **Frame Context Classification:** Distinguishes active computer screen shares from full-screen speaker camera shots (using UI/taskbar visual signatures) so full-screen presenters are bypassed at full decode speed.
 2. **Dual-Pass Detection (Full Frame + Sidebar ROI):** Runs 3D facial landmark detection on both the full frame (capturing zoomed-in photo modals and slides) and a dedicated cropped region of the patient photo sidebar (catching smaller thumbnails and partially cropped faces during scrolling).
-3. **Geometric & Spatial Filtering:**
+3. **Geometric & Spatial Filtering (Frontal-Only Scope):**
    - Excludes the speaker's PiP webcam zone.
-   - Enforces strict 3D head-pose bounds (yaw and roll thresholds) so only frontal faces are processed automatically.
+   - Enforces strict 3D head-pose bounds (yaw and roll thresholds) so **only frontal faces** are processed automatically in Stage 1.
    - Applies distance-based **Non-Maximum Suppression (NMS)** to prevent duplicate overlays on the same face.
 4. **Deadzone Temporal Stabilization:** Locks overlay coordinates, scale, and rotation completely static when frame-to-frame delta falls below an adaptive deadzone threshold—eliminating jitter on still photos while smoothly tracking real scroll motion with zero ghosting when a photo disappears.
 5. **Hardware-Accelerated Rendering:** Streams processed frames directly to FFmpeg using Apple `h264_videotoolbox` hardware encoding while copying the original AAC stereo audio track untouched.
@@ -55,8 +77,8 @@ flowchart LR
 
 ## 🧠 Key Engineering Trade-Offs & Lessons Learned
 
-### 1. Human-in-the-Loop Pragmatism (Frontal Automation vs. Manual Profiles)
-Attempting to force computer vision onto 90° clinical side profiles led to inconsistent sizing and occasional angle artifacts. Instead of over-engineering a fragile profile heuristic, the pipeline was intentionally scoped to **automate 100% of frontal faces cleanly** and leave side profiles untouched for quick, intentional finishing in Premiere Pro.
+### 1. Human-in-the-Loop Pragmatism (Frontal-Only Automation in Stage 1)
+Attempting to force computer vision onto 90° clinical side profiles led to inconsistent sizing and occasional angle artifacts. Instead of over-engineering a fragile profile heuristic, Stage 1 was intentionally scoped to **automate 100% of frontal faces cleanly** and leave side profiles untouched for quick, intentional finishing in Premiere Pro.
 
 ### 2. Balancing Sensitivity vs. Intraoral False Positives
 Lowering detection confidence helps catch partially cropped faces when scrolling through a sidebar, but also increases the risk of triggering on wide-open intraoral occlusal photos. Tuning confidence thresholds alongside anatomical pose checks and dedicated sidebar ROI passes proved critical for maintaining high recall without polluting 3D tooth models.
@@ -66,7 +88,7 @@ A fixed pixel deadzone behaves differently at `3840x2160` vs. `1274x720`. Scalin
 
 ---
 
-## 📊 Production Benchmarks
+## 📊 Production Benchmarks & Team Impact
 
 Tested on Apple Silicon (`h264_videotoolbox`) across real multi-hour clinical recordings:
 
@@ -76,8 +98,8 @@ Tested on Apple Silicon (`h264_videotoolbox`) across real multi-hour clinical re
 | **Widescreen Roundtable** | `2426x1516` @ 25 FPS | 191,187 | 127.5 min | **~43.6 min** |
 | **Study Club ClinCheck** | `1274x720` @ 30 FPS | 38,361 | 21.3 min | **~7.7 min** |
 
+- **Delivery Time Reduction:** A teammate on the editing team shared that adopting this automation cut final video turnaround time by **more than 1 full day**.
 - **Audio Integrity:** 100% original audio preserved (`-c:a copy`, zero re-encoding).
-- **Workflow Impact:** Reduced manual privacy-masking effort from several hours per episode to a fast background render + minimal profile touch-ups.
 
 ---
 
@@ -87,12 +109,3 @@ Tested on Apple Silicon (`h264_videotoolbox`) across real multi-hour clinical re
 - **Computer Vision:** OpenCV, MediaPipe Face Landmarker (3D Facial Mesh)
 - **Video & Audio Pipeline:** FFmpeg (`h264_videotoolbox` hardware acceleration)
 - **Platform:** macOS (Apple Silicon)
-
----
-
-## 📸 Visual Showcase *(Suggested Sections for Your Repo)*
-
-> *Tip: Add 2–3 anonymized before/after screenshots here showing:*
-> 1. *A full-screen speaker shot (untouched).*
-> 2. *A ClinCheck view with a frontal patient photo covered and the 3D teeth + speaker webcam untouched.*
-> 3. *A zoomed-in patient photo modal with clean eyebrow-preserving glasses placement.*
